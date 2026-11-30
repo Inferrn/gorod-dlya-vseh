@@ -52,7 +52,14 @@ type Route =
   | { name: "map"; frameId?: number }
   | { name: "info"; frameId?: number; expanded?: ExpandedSection[] }
   | { name: "ramp"; frameId?: number; curbOpen?: boolean }
-  | { name: "hint"; kind: HintKind; page: number; frameId?: number };
+  | {
+      name: "hint";
+      kind: HintKind;
+      page: number;
+      frameId?: number;
+      /** Откуда открыли подсказку — туда и вернёмся по «К форме». */
+      from?: "info" | "ramp";
+    };
 
 /* --- Мок-точка, с которой открывается приложение --------------------------- */
 
@@ -78,6 +85,12 @@ class ScreensApp {
   private mapView: MapView | null = null;
   private current: HTMLElement | null = null;
 
+  /** Какие разделы формы раскрыты: переживают уход на подсказку и возврат. */
+  private expanded = new Set<ExpandedSection>();
+
+  /** Откуда открыта подсказка. Нужно, чтобы «К форме» вернула в ту же форму. */
+  private hintFrom: "info" | "ramp" = "info";
+
   constructor(root: HTMLElement) {
     this.nav = new BottomNav((tab) => this.onTab(tab), "map");
 
@@ -101,9 +114,18 @@ class ScreensApp {
         ? new InfoScreen({
             place: this.place,
             state: this.info,
-            expanded: route.expanded,
+            // Раскрытые разделы: кадры макета задают их явно, а обычные
+            // переходы берут то, что пользователь открыл сам.
+            expanded: route.expanded ?? [...this.expanded],
+            onToggle: (key, open) => {
+              // Выпадающий список покрытия не запоминаем: это временный
+              // список, а не раздел формы.
+              if (key === "surface") return;
+              if (open) this.expanded.add(key);
+              else this.expanded.delete(key);
+            },
             onBack: () => this.go({ name: "map" }),
-            onOpenHint: (kind) => this.go({ name: "hint", kind, page: 0 }),
+            onOpenHint: (kind) => this.openHint(kind, "info"),
             onSave: (state) => this.save(state),
           })
         : route.name === "ramp"
@@ -112,23 +134,35 @@ class ScreensApp {
               state: this.ramp,
               curbOpen: route.curbOpen,
               onBack: () => this.go({ name: "map" }),
-              onOpenHint: () => this.go({ name: "hint", kind: "curb", page: 0 }),
+              onOpenHint: () => this.openHint("curb", "ramp"),
               onSave: (state) => this.saveRamp(state),
             })
-          : new HintScreen(route.kind, () => this.go({ name: "info" }), route.page);
+          : new HintScreen(route.kind, () => this.go({ name: this.hintFrom }), route.page);
 
     this.mount(screen.root, "add");
+  }
+
+  /** Открыть подсказку и запомнить, куда из неё возвращаться. */
+  private openHint(kind: HintKind, from: "info" | "ramp"): void {
+    this.hintFrom = from;
+    this.go({ name: "hint", kind, page: 0, from });
   }
 
   /** Показать экран: старый уезжает влево, новый въезжает справа. */
   private mount(next: HTMLElement, tab: NavTab): void {
     const previous = this.current;
 
-    if (this.mapView) this.mapView.root.hidden = true;
+    // Карту НЕ удаляем из документа. Leaflet живёт внутри её узла, и если узел
+    // выкинуть, карта уже не вернётся: обратно откроется пустой экран. Поэтому
+    // уходящую карту просто прячем, без анимации и без remove().
+    const previousIsMap = previous !== null && previous === this.mapView?.root;
+    if (previousIsMap) previous.hidden = true;
 
     this.stage.appendChild(next);
     this.current = next;
     this.nav.setActive(tab);
+
+    if (previousIsMap) return;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -164,11 +198,16 @@ class ScreensApp {
     }
 
     const previous = this.current;
+    this.stage.appendChild(this.mapView.root); // вернуть на место, если узел потерялся
     this.mapView.root.hidden = false;
-    this.mapView.invalidate();
     this.current = this.mapView.root;
     this.nav.setActive("map");
-    previous?.remove();
+
+    if (previous && previous !== this.mapView.root) previous.remove();
+
+    // Размеры считаем после того, как экран уже показан: иначе Leaflet
+    // запомнит нулевой размер скрытого контейнера и нарисует серые квадраты.
+    requestAnimationFrame(() => this.mapView?.invalidate());
   }
 
   private go(route: Route): void {

@@ -77,6 +77,8 @@ interface InfoScreenOptions {
   state: InfoState;
   /** Разделы, раскрытые сразу (нужно для кадров вроде № 66). */
   expanded?: Array<"surface" | "slope" | "obstacles" | "comment">;
+  /** Сообщать наружу, какой раздел открыли/закрыли: состояние переживает уход. */
+  onToggle?: (key: "surface" | "slope" | "obstacles" | "comment", open: boolean) => void;
   onBack: () => void;
   onOpenHint: (kind: HintKind) => void;
   onSave: (state: InfoState) => void;
@@ -216,6 +218,20 @@ export class InfoScreen {
     this.fenceToggle.setAttribute("aria-checked", String(state.fence));
     this.commentArea.value = state.comment;
     this.commentCount.textContent = `${state.comment.length} / ${COMMENT_LIMIT}`;
+
+    // Отметки радио и чекбоксов берём из состояния, а не из разметки: экран
+    // собирается заново после каждой подсказки, и без этого выбранные
+    // значения «терялись» — оба пункта выглядели невыбранными.
+    this.slopeBody.querySelectorAll<HTMLElement>("[data-slope]").forEach((node) => {
+      node.setAttribute("aria-checked", String(node.dataset.slope === state.slope));
+    });
+
+    this.obstaclesBody.querySelectorAll<HTMLElement>("[data-obstacle]").forEach((node) => {
+      node.setAttribute(
+        "aria-checked",
+        String(state.obstacles.includes(node.dataset.obstacle ?? "")),
+      );
+    });
   }
 
   private buildSurfaceList(): void {
@@ -334,6 +350,8 @@ export class InfoScreen {
         .querySelectorAll<HTMLElement>("[data-surface-picker]")
         .forEach((btn) => btn.setAttribute("aria-expanded", String(isOpen)));
     }
+
+    this.options.onToggle?.(key as "surface" | "slope" | "obstacles" | "comment", isOpen);
   }
 
   private setSurface(name: string, remember = true): void {
