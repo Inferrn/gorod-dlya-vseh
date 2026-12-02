@@ -27,6 +27,7 @@ import "./styles/map.css";
 import "./styles/rating.css";
 import "./styles/achievements.css";
 import "./styles/logout.css";
+import "./styles/profile-menu.css";
 import "./styles/motion.css";
 
 import { HttpClient } from "../shared/http/http-client";
@@ -46,6 +47,7 @@ import { RoadForm } from "./attribute-form/road-form";
 import { RatingScreen, RatingViewKey } from "./rating/rating-screen";
 import { ScreenManager } from "./screens/screen-manager";
 import { LogoutScreen } from "./screens/logout-screen";
+import { ProfileMenu } from "./screens/profile-menu";
 import { AchievementsScreen } from "./screens/achievements-screen";
 import { showToast } from "./components/toast";
 import { need } from "./shared/dom";
@@ -106,6 +108,12 @@ const logout = new LogoutScreen({
   onConfirm: () => {
     void confirmLogout();
   },
+});
+
+// --- Меню профиля: достижения и выход. --------------------------------------
+const profileMenu = new ProfileMenu({
+  onAchievements: () => goAchievements(),
+  onLogout: (origin) => openLogout(origin),
 });
 
 // --- Карта (создаётся при первом открытии). ---------------------------------
@@ -247,6 +255,13 @@ function writeHash(hash: string): void {
   window.history.replaceState(null, "", hash);
 }
 
+/** Адрес экрана, который лежит под меню и шторкой выхода. */
+function currentScreenHash(): string {
+  if (baseScreen === "achievements") return "#/achievements";
+  if (baseScreen === "map") return "#/map";
+  return `#/rating/${rating.view}`;
+}
+
 function parseRoute(): { screen: "rating" | "map" | "logout" | "achievements"; view: RatingViewKey } {
   const raw = window.location.hash.replace(/^#\/?/, "");
   const [screen, view] = raw.split("/");
@@ -322,7 +337,7 @@ function openLogout(origin?: { x: number; y: number }): void {
 async function closeLogout(): Promise<void> {
   if (!logoutOpen) return;
   logoutOpen = false;
-  writeHash(`#/rating/${rating.view}`);
+  writeHash(currentScreenHash());
   await logout.close();
 }
 
@@ -339,7 +354,7 @@ async function confirmLogout(): Promise<void> {
   await wait(650);
 
   logoutOpen = false;
-  writeHash(`#/rating/${rating.view}`);
+  writeHash(currentScreenHash());
   await logout.close();
   leaving = false;
 
@@ -361,11 +376,9 @@ for (const button of navButtons) {
     }
 
     if (action === "profile" && !logoutOpen) {
-      const rect = button.getBoundingClientRect();
-      openLogout({
-        x: rect.left + rect.width / 2,
-        y: rect.top + rect.height / 2,
-      });
+      // Иконка профиля открывает меню: достижения и выход.
+      if (profileMenu.isOpen) profileMenu.close();
+      else profileMenu.open();
     }
   });
 }
@@ -387,7 +400,15 @@ closeBtn.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && logoutOpen) {
+  if (event.key !== "Escape") return;
+
+  if (profileMenu.isOpen) {
+    event.preventDefault();
+    profileMenu.close();
+    return;
+  }
+
+  if (logoutOpen) {
     event.preventDefault();
     void closeLogout();
   }
