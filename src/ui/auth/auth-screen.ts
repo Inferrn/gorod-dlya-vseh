@@ -44,9 +44,6 @@ export class AuthScreen {
 
   private renderPhone() {
     this.root.innerHTML = `
-      <div class="auth-header">
-        <button class="auth-back" type="button" aria-label="Назад">←</button>
-      </div>
       <div class="auth-body">
         <h1 class="auth-title">Вход</h1>
         <input

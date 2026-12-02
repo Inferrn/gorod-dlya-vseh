@@ -176,17 +176,17 @@ if (!mapEl || !panelEl || !formContainer || !saveBtn || !debug || !coordsLabel |
   };
   
   // --- Экран авторизации (показывается перед картой) -----------------------
+  // Номер телефона и SMS-код — персональные данные, в консоль их не выводим.
   const auth = new AuthScreen(document.body, {
-    onSuccess: (phone) => {
-      console.log("Успешный вход:", phone);
+    onSuccess: () => {
       auth.destroy(); // убираем экран входа → открывается карта
     },
-    sendCode: async (phone) => {
-      console.log("Отправляем SMS на", phone);
+    sendCode: async () => {
+      // TODO: отправка кода на бэкенд (POST /auth/send-code).
     },
-    verifyCode: async (phone, code) => {
-      console.log("Проверяем код", code, "для", phone);
-      return code !== "0000"; // для теста: 0000 — ошибка, любой другой — успех
+    verifyCode: async (_phone, code) => {
+      // TODO: проверка кода на бэкенде. Пока: 0000 — ошибка, любой другой — успех.
+      return code !== "0000";
     },
   });
 
