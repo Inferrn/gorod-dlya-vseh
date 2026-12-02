@@ -28,6 +28,7 @@ import { AttributeForm } from "./attribute-form/attribute-form.contract";
 import { RampForm } from "./attribute-form/ramp-form";
 import { CrossingForm } from "./attribute-form/crossing-form";
 import { RoadForm } from "./attribute-form/road-form";
+import { AuthScreen } from "./auth/auth-screen";
 
 // --- Клиент. Настоящий бэкенд (Spring Boot, см. репозиторий gorod-dlya-vseh_back).
 // Адрес берётся из VITE_API_BASE_URL (файл .env в корне, см. .env.example).
@@ -173,6 +174,21 @@ if (!mapEl || !panelEl || !formContainer || !saveBtn || !debug || !coordsLabel |
     debug.style.display = "none";
     panelEl.style.display = "block";
   };
+  
+  // --- Экран авторизации (показывается перед картой) -----------------------
+  // Номер телефона и SMS-код — персональные данные, в консоль их не выводим.
+  const auth = new AuthScreen(document.body, {
+    onSuccess: () => {
+      auth.destroy(); // убираем экран входа → открывается карта
+    },
+    sendCode: async () => {
+      // TODO: отправка кода на бэкенд (POST /auth/send-code).
+    },
+    verifyCode: async (_phone, code) => {
+      // TODO: проверка кода на бэкенде. Пока: 0000 — ошибка, любой другой — успех.
+      return code !== "0000";
+    },
+  });
 
   // --- Карта. По "Добавить" открываем форму для точки. ----------------------
   const mapScreen = new MapScreen(mapEl, openFormForPoint);
