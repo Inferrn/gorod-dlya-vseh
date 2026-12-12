@@ -21,8 +21,8 @@
  * ============================================================================
  */
 
-import "./styles/tokens.css";
-import "./styles/base.css";
+import "./styles/app-tokens.css";
+import "./styles/app-base.css";
 import "./styles/map.css";
 import "./styles/rating.css";
 import "./styles/achievements.css";
